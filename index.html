@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ali Eren Demir</title>
+<meta name="description" content="Ali Eren Demir'in yazıları, şiirleri, öyküleri ve ders notları. Günün yazısı, günün şiiri ve günün türküsü. Ücretsiz, reklamsız, veri toplamaz.">
+<meta name="theme-color" content="#F4EFE4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B1A17" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ali Eren Demir">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a href="#/" class="brand"><span class="mono">AE</span><span>Ali Eren Demir</span></a>
+  <button id="themeBtn" class="icon-btn" aria-label="Görünümü değiştir">◐</button>
+</header>
+<main id="view" tabindex="-1" aria-live="polite"></main>
+<nav class="tabs" aria-label="Ana menü">
+  <a href="#/" data-tab="bugun"><span class="ti">☀</span>Bugün</a>
+  <a href="#/yazilar" data-tab="yazilar"><span class="ti">≡</span>Yazılar</a>
+  <a href="#/kayitli" data-tab="kayitli"><span class="ti">♡</span>Kayıtlı</a>
+  <a href="#/hakkinda" data-tab="hakkinda"><span class="ti">ⓘ</span>Hakkında</a>
+</nav>
+<div id="install" class="install" hidden>
+  <span>Uygulamayı ana ekrana ekleyin</span>
+  <button id="installBtn">Yükle</button>
+  <button id="installClose" class="icon-btn" aria-label="Kapat">×</button>
+</div>
+<script src="data/turkuler.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
