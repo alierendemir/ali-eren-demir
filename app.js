@@ -433,23 +433,23 @@
   // Uygulama yüklendiyse ya da ana ekrandan açıldıysa şerit bir daha gösterilmez.
   var deferred;
   function standalone() { return (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true; }
-  function installed() { return store('installed') || standalone(); }
+  function installed() { return store('installed') || store('installHidden') || standalone() || (store('installShown') || 0) >= 3; }
   function hideInstall(forever) { $('#install').hidden = true; if (forever) store('installed', true); }
   if (standalone()) store('installed', true);
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); deferred = e;
     var later = store('installLater');
-    if (!installed() && !(later && Date.now() - later < 14 * 864e5)) $('#install').hidden = false;
+    if (!installed() && !(later && Date.now() - later < 14 * 864e5)) { $('#install').hidden = false; store('installShown', (store('installShown') || 0) + 1); }
   });
   window.addEventListener('appinstalled', function () { deferred = null; hideInstall(true); });
   if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (r) { if (r && r.length) hideInstall(true); }).catch(function () {});
   $('#installBtn').onclick = function () {
-    if (!deferred) { hideInstall(false); return; }
+    hideInstall(true);
+    if (!deferred) return;
     deferred.prompt();
-    deferred.userChoice.then(function (c) { if (c.outcome === 'accepted') hideInstall(true); else { hideInstall(false); store('installLater', Date.now()); } });
     deferred = null;
   };
-  $('#installClose').onclick = function () { hideInstall(false); store('installLater', Date.now()); };
+  $('#installClose').onclick = function () { hideInstall(true); };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 

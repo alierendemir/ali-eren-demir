@@ -5,8 +5,8 @@ window.YAYINLAR = {
   profiller: [
     { ad: 'Google Akademik', url: 'https://scholar.google.com.tr/citations?hl=tr&user=OeXOZ2cAAAAJ' },
     { ad: 'DergiPark', url: 'https://dergipark.org.tr/tr/pub/@alierendemir' },
-    { ad: 'ResearchGate', url: 'https://www.researchgate.net/search/researcher?q=Ali%20Eren%20Demir' },
-    { ad: 'SciProfiles', url: 'https://sciprofiles.com/search?q=Ali%20Eren%20Demir' },
+    { ad: 'ResearchGate', url: 'https://www.researchgate.net/profile/Ali-Demir-11/research' },
+    { ad: 'SciProfiles', url: 'https://sciprofiles.com/profile/alierendemir' },
     { ad: 'Kitapyurdu', url: 'https://www.kitapyurdu.com/yazar/ali-eren-demir/266709.html' },
     { ad: 'ORCID', url: 'https://orcid.org/0000-0003-3812-3519' }
   ],
