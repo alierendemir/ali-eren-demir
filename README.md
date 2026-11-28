@@ -9,6 +9,12 @@ Ali Eren Demir'in [aedemir.wordpress.com](https://aedemir.wordpress.com) sitesin
 - Yeni yazı bildirimi
 - Yayınlar: kitaplar, makaleler, tezler ve akademik profiller (veriler `data/yayinlar.js` içinde)
 - Uygulamayı ve yazıları paylaşma
+- Kaldığınız yerden devam etme ve okuma ilerleme çubuğu
+- Sesli okuma (cihazın Türkçe sesiyle)
+- Günün dizesi kartı: şiirden bir dizeyi görsel olarak paylaşma
+- Konu dizini (`data/konular.js`) ve ilgili yazılar
+- Bu tarihte: geçmiş yıllarda aynı gün yayımlanan yazılar
+- Yayınlar sayfasında her makalenin altında blogdaki ilgili yazılar
 
 Yazılar sitenin herkese açık WordPress API'sinden okunur. Uygulama hiçbir kişisel veri toplamaz.
 

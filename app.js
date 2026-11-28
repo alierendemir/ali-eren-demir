@@ -9,7 +9,7 @@
   var FIELDS = 'id,date,link,title,excerpt,categories,jetpack_featured_media_url';
   var APP_URL = /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://alierendemir.github.io/ali-eren-demir/';
   var view = document.getElementById('view');
-  var state = { posts: [], loaded: false, filter: 'tumu', q: '' };
+  var state = { posts: [], loaded: false, filter: 'tumu', q: '', konu: '' };
 
   /* ---------- yardımcılar ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -27,6 +27,107 @@
   function seed(salt) { var d = new Date(), s = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + salt, h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
   function pick(arr, salt) { return arr.length ? arr[seed(salt) % arr.length] : null; }
   function isIndex(p) { return /okumayı kolaylaştırmak için .* bölüme ayrıldı/.test(text(p.excerpt && p.excerpt.rendered)); }
+
+  /* ---------- konular ---------- */
+  function low(s) { return String(s || '').toLocaleLowerCase('tr'); }
+  function hay(p) { return low(title(p) + ' ' + (p.excerpt ? p.excerpt.rendered : '')); }
+  function konuOf(p) { var h = hay(p); return (window.KONULAR || []).filter(function (k) { return k.k.some(function (w) { return h.indexOf(w) > -1; }); }); }
+  function related(keys, n) {
+    return state.posts.filter(function (p) { return !has(p, CAT.siir) && !isIndex(p); }).map(function (p) {
+      var t = low(title(p)), e = low(p.excerpt.rendered), sc = 0;
+      keys.forEach(function (k) { if (t.indexOf(k) > -1) sc += 3; if (e.indexOf(k) > -1) sc += 1; });
+      return { p: p, sc: sc };
+    }).filter(function (x) { return x.sc > 0; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, n || 3).map(function (x) { return x.p; });
+  }
+
+  /* ---------- okuma ilerlemesi ---------- */
+  function progs(v) { return v === undefined ? (store('prog') || {}) : store('prog', v); }
+  function saveProg(id, t, r) {
+    var all = progs(); if (r > 0.97) delete all[id]; else if (r > 0.04) all[id] = { r: Math.round(r * 1000) / 1000, t: t, at: Date.now() };
+    var keys = Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; }); keys.slice(30).forEach(function (k) { delete all[k]; });
+    progs(all);
+  }
+  function scrollRatio() { var a = document.querySelector('.reader'); if (!a) return 0; var top = a.offsetTop, h = a.offsetHeight - innerHeight * 0.6; return h > 0 ? Math.max(0, Math.min(1, (scrollY - top + innerHeight * 0.3) / h)) : 1; }
+
+  /* ---------- sesli okuma ---------- */
+  var tts = { on: false, paused: false };
+  function ttsStop() { if ('speechSynthesis' in window) speechSynthesis.cancel(); tts.on = false; tts.paused = false; var b = $('#tts'); if (b) b.textContent = '🔊 Dinle'; }
+  function ttsToggle(btn) {
+    if (!('speechSynthesis' in window)) { toast('Bu cihaz sesli okumayı desteklemiyor'); return; }
+    if (tts.on && !tts.paused) { speechSynthesis.pause(); tts.paused = true; btn.textContent = '▶ Sürdür'; return; }
+    if (tts.on && tts.paused) { speechSynthesis.resume(); tts.paused = false; btn.textContent = '⏸ Duraklat'; return; }
+    var parts = [];
+    document.querySelectorAll('.reader p, .reader h2, .reader h3, .reader li, .reader blockquote, .reader pre, .reader .wp-block-verse').forEach(function (n) {
+      var t = n.innerText.replace(/\s+/g, ' ').trim(); if (!t) return;
+      (t.match(/[^.!?…]+[.!?…]*\s*/g) || [t]).reduce(function (acc, x) { if (acc.length && (acc[acc.length - 1] + x).length < 220) acc[acc.length - 1] += x; else acc.push(x); return acc; }, []).forEach(function (c) { parts.push(c); });
+    });
+    if (!parts.length) parts = [$('.reader').innerText];
+    var voices = speechSynthesis.getVoices(), v = voices.filter(function (x) { return /^tr/i.test(x.lang); })[0];
+    speechSynthesis.cancel(); tts.on = true; tts.paused = false; btn.textContent = '⏸ Duraklat';
+    parts.forEach(function (t, i) {
+      var u = new SpeechSynthesisUtterance(t); u.lang = 'tr-TR'; if (v) u.voice = v; u.rate = store('ttsRate') || 1;
+      if (i === parts.length - 1) u.onend = function () { ttsStop(); };
+      speechSynthesis.speak(u);
+    });
+  }
+
+  /* ---------- dize kartı ---------- */
+  function poemLines(html) {
+    var d = document.createElement('div'); d.innerHTML = String(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|h\d|li)>/gi, '\n');
+    return decode(d.textContent).split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(function (l) { return l.length > 2 && l.length < 110 && !/^(paylaş|share|beğen|like)/i.test(l); });
+  }
+  function pickDize(lines, salt) {
+    if (!lines.length) return '';
+    var i = seed(salt) % lines.length; if (i === lines.length - 1 && i > 0) i--; var a = lines[i], b = lines[i + 1];
+    return b && (a + b).length < 120 ? a + '\n' + b : a;
+  }
+  function wrap(ctx, text, maxW) {
+    var out = [];
+    text.split('\n').forEach(function (para) {
+      var line = '';
+      para.split(' ').forEach(function (w) { var t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; });
+      out.push(line);
+    });
+    return out;
+  }
+  function cardImage(dize, baslik) {
+    var W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), dark = document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    var bg = dark ? '#1B1A17' : '#F4EFE4', ink = dark ? '#ECE6D8' : '#1F1E1A', acc = dark ? '#E07A55' : '#C15F3C', mut = dark ? '#A39E91' : '#6B6960';
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.strokeStyle = acc; x.lineWidth = 3; x.strokeRect(54, 54, W - 108, H - 108);
+    x.fillStyle = acc; x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.fillText('GÜNÜN DİZESİ', W / 2, 170);
+    var size = dize.length > 80 ? 56 : 66; x.font = 'italic ' + size + 'px Georgia, serif';
+    var lines = wrap(x, dize, W - 260), lh = size * 1.45, y = H / 2 - (lines.length - 1) * lh / 2;
+    x.fillStyle = ink; x.font = 'bold 160px Georgia, serif'; x.globalAlpha = .12; x.fillText('“', W / 2, y - lh * .9); x.globalAlpha = 1;
+    x.font = 'italic ' + size + 'px Georgia, serif';
+    lines.forEach(function (l, i) { x.fillText(l, W / 2, y + i * lh); });
+    x.fillStyle = mut; x.font = '34px Georgia, serif'; x.fillText('— ' + baslik, W / 2, y + lines.length * lh + 50);
+    x.fillStyle = ink; x.font = '600 40px Georgia, serif'; x.fillText('Ali Eren Demir', W / 2, H - 170);
+    x.fillStyle = mut; x.font = '28px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText(APP_URL.replace(/^https?:\/\//, '').replace(/\/$/, ''), W / 2, H - 120);
+    return c;
+  }
+  function showDizeCard(dize, baslik, postId) {
+    if (!dize) { toast('Bu şiirden dize alınamadı'); return; }
+    var c = cardImage(dize, baslik), m = document.createElement('div');
+    m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Dize kartı');
+    m.innerHTML = '<div class="sheet"><img alt="Dize kartı" src="' + c.toDataURL('image/png') + '"><div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" data-a="share">Paylaş</button><button class="btn" data-a="save">Kaydet</button><button class="btn" data-a="close">Kapat</button></div></div>';
+    document.body.appendChild(m);
+    m.onclick = function (e) {
+      var a = e.target.dataset && e.target.dataset.a; if (e.target === m) a = 'close';
+      if (a === 'close') m.remove();
+      if (a === 'save') { var l = document.createElement('a'); l.download = 'gunun-dizesi.png'; l.href = c.toDataURL('image/png'); l.click(); }
+      if (a === 'share') c.toBlob(function (b) {
+        var f = new File([b], 'gunun-dizesi.png', { type: 'image/png' }), url = APP_URL + (postId ? '#/yazi/' + postId : '');
+        if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], text: dize.replace(/\n/g, ' / ') + ' — Ali Eren Demir\n' + url }).catch(function () {});
+        else share({ title: baslik, text: dize.replace(/\n/g, ' / ') + ' — Ali Eren Demir', url: url });
+      });
+    };
+  }
+  function dizeFor(id, salt) {
+    return fetch(API + '/posts/' + id + '?_fields=id,title,content').then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (p) { return { dize: pickDize(poemLines(p.content.rendered), salt), baslik: title(p), id: p.id }; });
+  }
 
   /* ---------- veri ---------- */
   function fetchPage(n) {
@@ -115,32 +216,57 @@
     var gy = pick(yazilar, 'y'), gs = pick(siirler, 's'), gt = pick(window.TURKULER || [], 't');
     var son = state.posts.slice().sort(function (a, b) { return new Date(b.date) - new Date(a.date); }).filter(function (p) { return !isIndex(p); }).slice(0, 5);
     var q = encodeURIComponent(gt ? gt.ad + ' ' + (gt.kim === 'Anonim' ? 'türkü' : gt.kim) : '');
+    var pr = progs(), devam = Object.keys(pr).sort(function (a, b) { return pr[b].at - pr[a].at; })[0];
+    var bt = state.posts.filter(function (p) { var x = new Date(p.date); return x.getFullYear() < d.getFullYear() && x.getMonth() === d.getMonth() && x.getDate() === d.getDate() && !isIndex(p); });
+    var btLabel = 'Bu tarihte';
+    if (!bt.length) {
+      btLabel = 'Geçmiş yıllarda bu hafta';
+      bt = state.posts.filter(function (p) {
+        var x = new Date(p.date); if (x.getFullYear() >= d.getFullYear() || isIndex(p)) return false;
+        var y = new Date(d.getFullYear(), x.getMonth(), x.getDate()); return Math.abs(y - new Date(d.getFullYear(), d.getMonth(), d.getDate())) <= 3 * 864e5;
+      });
+    }
+    bt = bt.sort(function (a, b) { return new Date(b.date) - new Date(a.date); }).slice(0, 4);
     view.innerHTML =
       '<p class="date">' + GUNLER[d.getDay()] + ', ' + d.getDate() + ' ' + AYLAR[d.getMonth()] + '</p><h1>Bugün</h1>' +
       (gy ? cardFor(gy, 'Günün yazısı', true) : '') +
-      (gs ? cardFor(gs, 'Günün şiiri', false) : '') +
+      (devam ? '<a class="card continue" href="#/yazi/' + devam + '"><p class="label">Kaldığınız yerden devam edin</p><h2>' + esc(decode(pr[devam].t)) + '</h2><div class="bar"><i style="width:' + Math.round(pr[devam].r * 100) + '%"></i></div><p>%' + Math.round(pr[devam].r * 100) + ' okundu</p></a>' : '') +
+      (gs ? cardFor(gs, 'Günün şiiri', false).replace('</a>', '</a><div class="row card-after"><button class="btn" id="dize">❝ Günün dizesi kartı</button></div>') : '') +
       (gt ? '<div class="card"><p class="label">Günün türküsü</p><h2>' + esc(gt.ad) + '</h2><p>' + esc(gt.kim) + '</p><div class="row" style="margin-top:12px"><a class="btn primary" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + q + '">▶ Dinle</a></div></div>' : '') +
+      (bt.length ? '<h3 style="margin:26px 0 4px">' + btLabel + '</h3><div class="list">' + bt.map(function (p) { return '<a href="#/yazi/' + p.id + '"><div class="t">' + esc(title(p)) + '</div><div class="m">' + new Date(p.date).getFullYear() + ' · ' + tur(p) + '</div></a>'; }).join('') + '</div>' : '') +
       '<h3 style="margin:26px 0 4px">Son yazılar</h3><div class="list">' + son.map(listItem).join('') + '</div>' +
       '<p style="margin-top:18px"><a class="btn" href="#/yazilar">Tüm yazılar →</a></p>';
+    var db = $('#dize');
+    if (db) db.onclick = function () { db.disabled = true; dizeFor(gs.id, 'd').then(function (r) { showDizeCard(r.dize, r.baslik, r.id); }).catch(function () { toast('Şiir şu anda açılamadı'); }).then(function () { db.disabled = false; }); };
   }
-  function listItem(p) { return '<a href="#/yazi/' + p.id + '"><div class="t">' + esc(title(p)) + '</div><div class="m">' + tur(p) + ' · ' + tarih(p.date) + '</div></a>'; }
+  function listItem(p) {
+    var pr = progs()[p.id];
+    return '<a href="#/yazi/' + p.id + '"><div class="t">' + esc(title(p)) + '</div><div class="m">' + tur(p) + ' · ' + tarih(p.date) + (pr ? ' · <span class="acc">%' + Math.round(pr.r * 100) + ' okundu</span>' : '') + '</div></a>';
+  }
 
   var FILTERS = [['tumu', 'Tümü'], ['yazi', 'Yazılar'], ['siir', 'Şiirler'], ['oyku', 'Öyküler'], ['ders', 'Ders notları']];
   function vYazilar() {
     view.innerHTML = '<h1>Yazılar</h1><input class="search" type="search" placeholder="Başlıkta ya da özette ara" value="' + esc(state.q) + '" aria-label="Ara">' +
-      '<div class="chips" role="group" aria-label="Tür">' + FILTERS.map(function (f) { return '<button class="chip" data-f="' + f[0] + '" aria-pressed="' + (state.filter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div><div class="list" id="lst"></div>';
+      '<div class="chips" role="group" aria-label="Tür">' + FILTERS.map(function (f) { return '<button class="chip" data-f="' + f[0] + '" aria-pressed="' + (state.filter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="label" style="margin:6px 0 8px">Konular</p><div class="chips topics" role="group" aria-label="Konu">' + (window.KONULAR || []).map(function (k) {
+        var n = state.posts.filter(function (p) { return konuOf(p).indexOf(k) > -1; }).length;
+        return '<button class="chip" data-k="' + k.id + '" aria-pressed="' + (state.konu === k.id) + '">' + k.ad + (n ? ' <small>' + n + '</small>' : '') + '</button>';
+      }).join('') + '</div><div class="list" id="lst"></div>';
     var draw = function () {
       var q = state.q.toLocaleLowerCase('tr');
       var r = state.posts.filter(function (p) {
         var f = state.filter;
         var ok = f === 'tumu' || (f === 'siir' && has(p, CAT.siir)) || (f === 'oyku' && has(p, CAT.oyku)) || (f === 'ders' && has(p, CAT.ders)) ||
           (f === 'yazi' && !has(p, CAT.siir) && !has(p, CAT.oyku) && !has(p, CAT.ders) && !has(p, CAT.ic));
+        var kk = state.konu && (window.KONULAR || []).filter(function (k) { return k.id === state.konu; })[0];
+        if (kk && konuOf(p).indexOf(kk) < 0) return false;
         return ok && (!q || (title(p) + ' ' + p.excerpt.rendered).toLocaleLowerCase('tr').indexOf(q) > -1);
       }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
       $('#lst').innerHTML = r.length ? r.map(listItem).join('') : '<p class="empty">' + (state.posts.length ? 'Sonuç bulunamadı.' : 'Yükleniyor…') + '</p>';
     };
     $('.search').addEventListener('input', function (e) { state.q = e.target.value; draw(); });
-    view.querySelectorAll('.chip').forEach(function (b) { b.onclick = function () { state.filter = b.dataset.f; view.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); }; });
+    view.querySelectorAll('.chip[data-f]').forEach(function (b) { b.onclick = function () { state.filter = b.dataset.f; view.querySelectorAll('.chip[data-f]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); }; });
+    view.querySelectorAll('.chip[data-k]').forEach(function (b) { b.onclick = function () { state.konu = state.konu === b.dataset.k ? '' : b.dataset.k; view.querySelectorAll('.chip[data-k]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.k === state.konu); }); draw(); }; });
     draw();
   }
 
@@ -153,8 +279,15 @@
       var saved = favs().some(function (f) { return f.id === id; });
       view.innerHTML = '<p class="date">' + tur(p) + ' · ' + tarih(p.date) + '</p><h1>' + esc(title(p)) + '</h1>' +
         '<div class="tools"><button class="btn" id="fav">' + (saved ? '♥ Kayıtlı' : '♡ Kaydet') + '</button><button class="btn" id="shr">Paylaş</button>' +
+        '<button class="btn" id="tts">🔊 Dinle</button>' + (has(p, CAT.siir) ? '<button class="btn" id="dz">❝ Dize kartı</button>' : '') +
         '<button class="btn" id="fsm" aria-label="Yazıyı küçült">A−</button><button class="btn" id="fsp" aria-label="Yazıyı büyüt">A+</button></div>' +
         '<article class="reader">' + clean(p.content.rendered) + '</article>' +
+        (function () {
+          var ks = konuOf({ title: p.title, excerpt: { rendered: text(p.content.rendered).slice(0, 600) } });
+          var rel = related(ks.length ? ks[0].k : [], 4).filter(function (x) { return x.id !== id; }).slice(0, 3);
+          return (ks.length ? '<div class="chips" style="margin-top:26px">' + ks.map(function (k) { return '<a class="chip" href="#/yazilar" data-k="' + k.id + '">' + k.ad + '</a>'; }).join('') + '</div>' : '') +
+            (rel.length ? '<h3 style="margin:18px 0 4px">İlgili yazılar</h3><div class="list">' + rel.map(listItem).join('') + '</div>' : '');
+        })() +
         '<div class="card share-card"><p class="label">Uygulamayı paylaş</p><p>Bu yazıyı beğendiyseniz uygulamayı sevdiklerinize gönderebilirsiniz. Her gün yeni bir yazı, şiir ve türkü onları bekliyor olacak.</p>' +
         '<div class="row" style="margin-top:12px"><button class="btn primary" id="shrApp">Uygulamayı paylaş</button><a class="btn" target="_blank" rel="noopener" href="' + esc(p.link) + '">Sitede aç ↗</a></div></div>';
       $('#fav').onclick = function () {
@@ -165,7 +298,23 @@
       $('#shr').onclick = function () { share({ title: title(p), text: title(p) + ' · Ali Eren Demir', url: APP_URL + '#/yazi/' + id }); };
       $('#shrApp').onclick = shareApp;
       $('#fsm').onclick = function () { fontSize(-1); }; $('#fsp').onclick = function () { fontSize(1); };
+      $('#tts').onclick = function () { ttsToggle(this); };
+      if ($('#dz')) $('#dz').onclick = function () {
+        var sel = String(window.getSelection ? getSelection() : '').trim();
+        showDizeCard(sel && sel.length < 160 ? sel : pickDize(poemLines(p.content.rendered), 'p' + id), title(p), id);
+      };
+      view.querySelectorAll('.chip[data-k]').forEach(function (a) { a.onclick = function () { state.konu = a.dataset.k; state.filter = 'tumu'; }; });
+      var prev = progs()[id];
       window.scrollTo(0, 0);
+      if (prev && prev.r > 0.04) {
+        var bar = document.createElement('div'); bar.className = 'resume';
+        bar.innerHTML = '<span>Kaldığınız yer: %' + Math.round(prev.r * 100) + '</span><button class="btn primary">Devam et</button><button class="icon-btn" aria-label="Kapat">×</button>';
+        view.insertBefore(bar, $('.reader'));
+        bar.querySelector('.primary').onclick = function () { var a = $('.reader'), h = a.offsetHeight - innerHeight * 0.6; window.scrollTo({ top: a.offsetTop + prev.r * h - innerHeight * 0.3, behavior: 'smooth' }); bar.remove(); };
+        bar.querySelector('.icon-btn').onclick = function () { bar.remove(); };
+      }
+      var t = title(p), pb = $('#progress');
+      onScroll = function () { var r = scrollRatio(); pb.style.width = (r * 100) + '%'; clearTimeout(onScroll.h); onScroll.h = setTimeout(function () { if (location.hash === '#/yazi/' + id) saveProg(id, t, r); }, 400); };
     }).catch(function () {
       view.innerHTML = '<h1>' + esc(meta ? title(meta) : 'Yazı') + '</h1><p class="empty">Bu yazı şu anda açılamadı. İnternet bağlantınızı kontrol edin. Daha önce açtığınız yazılar çevrimdışı da okunabilir.</p>' +
         (meta ? '<p><a class="btn" href="' + esc(meta.link) + '" target="_blank" rel="noopener">Sitede aç ↗</a></p>' : '');
@@ -201,8 +350,10 @@
     var years = [], byYear = {};
     mk.forEach(function (m) { if (!byYear[m.yil]) { byYear[m.yil] = []; years.push(m.yil); } byYear[m.yil].push(m); });
     function item(m, meta, i) {
-      return '<div class="pub"><a href="' + esc(m.url) + '" target="_blank" rel="noopener"><div class="t">' + esc(m.ad) + '</div><div class="m">' + meta + '</div></a>' +
-        (i !== undefined ? '<button class="cite" data-i="' + i + '" aria-label="Kaynakçayı kopyala">Kaynakça</button>' : '') + '</div>';
+      var rel = m.anahtar && state.posts.length ? related(m.anahtar, 3) : [];
+      return '<div class="pub-wrap"><div class="pub"><a href="' + esc(m.url) + '" target="_blank" rel="noopener"><div class="t">' + esc(m.ad) + '</div><div class="m">' + meta + '</div></a>' +
+        (i !== undefined ? '<button class="cite" data-i="' + i + '" aria-label="Kaynakçayı kopyala">Kaynakça</button>' : '') + '</div>' +
+        (rel.length ? '<div class="rel"><span>Blogda ilgili yazılar:</span>' + rel.map(function (p) { return '<a href="#/yazi/' + p.id + '">' + esc(title(p)) + '</a>'; }).join('') + '</div>' : '') + '</div>';
     }
     view.innerHTML = '<h1>Yayınlar</h1><p class="muted">Kitaplar, hakemli dergi makaleleri ve tezler. Her başlık yayının kendi sayfasına gider.</p>' +
       '<div class="chips profiles">' + Y.profiller.map(function (p) { return '<a class="chip" target="_blank" rel="noopener" href="' + esc(p.url) + '">' + esc(p.ad) + ' ↗</a>'; }).join('') + '</div>' +
@@ -246,15 +397,19 @@
       '<h3 style="margin-top:28px">Diğer uygulamalar</h3><div class="apps">' + APPS.map(function (a) {
         return '<a class="card" href="' + a.url + '" target="_blank" rel="noopener"><img alt="" src="' + a.ikon + '"><div><h2 style="font-size:18px;margin:0 0 4px">' + a.ad + '</h2><p>' + a.acik + '</p></div></a>';
       }).join('') + '</div>' +
-      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü bağlantıları YouTube aramasına gider. Sürüm 1.1</p>';
+      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü bağlantıları YouTube aramasına gider. Sürüm 1.2</p>';
     $('#notif').onclick = function () { enableNotifications(this); };
     $('#shareApp').onclick = shareApp;
     view.querySelectorAll('[data-th]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.th); }; });
   }
 
   /* ---------- yönlendirme ---------- */
+  var onScroll = null;
+  window.addEventListener('scroll', function () { if (onScroll) onScroll(); }, { passive: true });
   function route() {
     var h = location.hash || '#/', m;
+    onScroll = null; ttsStop(); var pb = $('#progress'); if (pb) pb.style.width = '0';
+    var md = $('.modal'); if (md) md.remove();
     var tab = h.indexOf('#/yazilar') === 0 || h.indexOf('#/yazi/') === 0 ? 'yazilar' : h.indexOf('#/kayitli') === 0 ? 'kayitli' : h.indexOf('#/yayinlar') === 0 ? 'yayinlar' : h.indexOf('#/hakkinda') === 0 ? 'hakkinda' : 'bugun';
     document.querySelectorAll('.tabs a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
     if ((m = h.match(/^#\/yazi\/(\d+)/))) vYazi(m[1]);
