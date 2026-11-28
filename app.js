@@ -7,6 +7,7 @@
   var SITE = 'https://aedemir.wordpress.com';
   var CAT = { siir: 7160, oyku: 111567, ders: 139532, ic: 793527419 };
   var FIELDS = 'id,date,link,title,excerpt,categories,jetpack_featured_media_url';
+  var APP_URL = /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://alierendemir.github.io/ali-eren-demir/';
   var view = document.getElementById('view');
   var state = { posts: [], loaded: false, filter: 'tumu', q: '' };
 
@@ -83,6 +84,19 @@
       }
     });
   }
+  function toast(msg) {
+    var t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('on'); }, 2200);
+  }
+  function share(data) {
+    if (navigator.share) return navigator.share(data).catch(function () {});
+    var s = (data.text ? data.text + '\n' : '') + data.url;
+    if (navigator.clipboard) navigator.clipboard.writeText(s).then(function () { toast('Bağlantı kopyalandı'); }, function () { prompt('Bağlantıyı kopyalayın', data.url); });
+    else prompt('Bağlantıyı kopyalayın', data.url);
+  }
+  function shareApp() {
+    share({ title: 'Ali Eren Demir', text: 'Ali Eren Demir’in yazıları, şiirleri ve akademik yayınları. Her gün bir yazı, bir şiir ve bir türkü.', url: APP_URL });
+  }
   function alertBox(msg) { var p = document.createElement('p'); p.className = 'note'; p.textContent = msg; view.appendChild(p); }
 
   /* ---------- görünümler ---------- */
@@ -141,16 +155,15 @@
         '<div class="tools"><button class="btn" id="fav">' + (saved ? '♥ Kayıtlı' : '♡ Kaydet') + '</button><button class="btn" id="shr">Paylaş</button>' +
         '<button class="btn" id="fsm" aria-label="Yazıyı küçült">A−</button><button class="btn" id="fsp" aria-label="Yazıyı büyüt">A+</button></div>' +
         '<article class="reader">' + clean(p.content.rendered) + '</article>' +
-        '<p style="margin-top:28px"><a class="btn" target="_blank" rel="noopener" href="' + esc(p.link) + '">Sitede aç ↗</a></p>';
+        '<div class="card share-card"><p class="label">Uygulamayı paylaş</p><p>Bu yazıyı beğendiyseniz uygulamayı sevdiklerinize gönderebilirsiniz. Her gün yeni bir yazı, şiir ve türkü onları bekliyor olacak.</p>' +
+        '<div class="row" style="margin-top:12px"><button class="btn primary" id="shrApp">Uygulamayı paylaş</button><a class="btn" target="_blank" rel="noopener" href="' + esc(p.link) + '">Sitede aç ↗</a></div></div>';
       $('#fav').onclick = function () {
         var f = favs(), i = f.findIndex(function (x) { return x.id === id; });
         if (i > -1) { f.splice(i, 1); this.textContent = '♡ Kaydet'; } else { f.unshift({ id: id, title: { rendered: p.title.rendered }, date: p.date, categories: p.categories }); this.textContent = '♥ Kayıtlı'; }
         favs(f);
       };
-      $('#shr').onclick = function () {
-        if (navigator.share) navigator.share({ title: title(p), url: p.link }).catch(function () {});
-        else if (navigator.clipboard) navigator.clipboard.writeText(p.link).then(function () { $('#shr').textContent = 'Bağlantı kopyalandı'; });
-      };
+      $('#shr').onclick = function () { share({ title: title(p), text: title(p) + ' · Ali Eren Demir', url: APP_URL + '#/yazi/' + id }); };
+      $('#shrApp').onclick = shareApp;
       $('#fsm').onclick = function () { fontSize(-1); }; $('#fsp').onclick = function () { fontSize(1); };
       window.scrollTo(0, 0);
     }).catch(function () {
@@ -179,6 +192,43 @@
     view.innerHTML = '<h1>Kayıtlı</h1>' + (f.length ? '<div class="list">' + f.map(listItem).join('') + '</div>' : '<p class="empty">Okurken ♡ Kaydet’e dokunduğunuz yazılar burada durur.</p>');
   }
 
+  function apa(m) {
+    return m.yazar + ' (' + (m.yil || 't.y.') + '). ' + m.ad + '. ' + (m.dergi || m.yayinevi || m.yer || '') + (m.cilt ? ', ' + m.cilt : '') + (m.sayfa ? ', ' + m.sayfa : '') + '. ' + m.url;
+  }
+  function vYayinlar() {
+    var Y = window.YAYINLAR || { profiller: [], kitaplar: [], makaleler: [], tezler: [], diger: [] };
+    var mk = Y.makaleler.slice().sort(function (a, b) { return (b.yil || 0) - (a.yil || 0); });
+    var years = [], byYear = {};
+    mk.forEach(function (m) { if (!byYear[m.yil]) { byYear[m.yil] = []; years.push(m.yil); } byYear[m.yil].push(m); });
+    function item(m, meta, i) {
+      return '<div class="pub"><a href="' + esc(m.url) + '" target="_blank" rel="noopener"><div class="t">' + esc(m.ad) + '</div><div class="m">' + meta + '</div></a>' +
+        (i !== undefined ? '<button class="cite" data-i="' + i + '" aria-label="Kaynakçayı kopyala">Kaynakça</button>' : '') + '</div>';
+    }
+    view.innerHTML = '<h1>Yayınlar</h1><p class="muted">Kitaplar, hakemli dergi makaleleri ve tezler. Her başlık yayının kendi sayfasına gider.</p>' +
+      '<div class="chips profiles">' + Y.profiller.map(function (p) { return '<a class="chip" target="_blank" rel="noopener" href="' + esc(p.url) + '">' + esc(p.ad) + ' ↗</a>'; }).join('') + '</div>' +
+      '<div class="stats"><div><b>' + Y.kitaplar.length + '</b><span>Kitap</span></div><div><b>' + mk.length + '</b><span>Makale</span></div><div><b>' + Y.tezler.length + '</b><span>Tez</span></div></div>' +
+      '<h3>Kitaplar</h3><div class="books">' + Y.kitaplar.map(function (k) {
+        return '<a class="card book" target="_blank" rel="noopener" href="' + esc(k.url) + '"><div class="spine">' + esc(k.ad.charAt(0)) + '</div><div><h2>' + esc(k.ad) + '</h2><p>' + esc(k.yazar) + ' · ' + esc(k.yayinevi) + (k.yil ? ', ' + k.yil : '') + '</p>' + (k.acik ? '<p class="desc">' + esc(k.acik) + '</p>' : '') + '</div></a>';
+      }).join('') + '</div>' +
+      '<h3>Makaleler</h3>' + years.map(function (y) {
+        return '<p class="year">' + y + '</p><div class="list">' + byYear[y].map(function (m) {
+          return item(m, esc(m.dergi) + (m.cilt ? ', ' + esc(m.cilt) : '') + (m.sayfa ? ', ss. ' + esc(m.sayfa) : '') + (m.yazar !== 'Ali Eren Demir' ? '<br>' + esc(m.yazar) : ''), mk.indexOf(m));
+        }).join('') + '</div>';
+      }).join('') +
+      '<h3>Tezler</h3><div class="list">' + Y.tezler.map(function (t) { return item(t, esc(t.tur) + (t.yer ? ' · ' + esc(t.yer) : '') + ' · ' + t.yil + (t.danisman ? ' · Danışman: ' + esc(t.danisman) : '')); }).join('') + '</div>' +
+      '<h3>Kitap bölümü ve incelemeler</h3><div class="list">' + Y.diger.map(function (d) { return item(d, esc(d.tur) + ' · ' + esc(d.yer) + (d.yil ? ', ' + d.yil : '')); }).join('') + '</div>' +
+      '<p class="note" style="margin-top:22px">Tam liste ve atıf sayıları için Google Akademik ve DergiPark profillerine bakabilirsiniz.</p>' +
+      '<p><button class="btn" id="shrPub">Yayınlar sayfasını paylaş</button></p>';
+    view.querySelectorAll('.cite').forEach(function (b) {
+      b.onclick = function () {
+        var s = apa(mk[+b.dataset.i]);
+        if (navigator.clipboard) navigator.clipboard.writeText(s).then(function () { toast('Kaynakça kopyalandı'); }, function () { prompt('Kaynakça', s); });
+        else prompt('Kaynakça', s);
+      };
+    });
+    $('#shrPub').onclick = function () { share({ title: 'Ali Eren Demir · Yayınlar', text: 'Ali Eren Demir’in kitapları ve akademik yayınları', url: APP_URL + '#/yayinlar' }); };
+  }
+
   var APPS = [
     { ad: 'Türkü Defteri', acik: 'Deyiş, nefes ve türkü sözleri, dinleme bağlantıları ve bağlama akort aleti.', url: 'https://alierendemir.github.io/turku/', ikon: 'https://alierendemir.github.io/turku/icons/icon-192.png' },
     { ad: 'Sosyoloji Cebimde', acik: 'Kavramlar, kuramcılar, makale önerileri, testler ve tez yazım rehberi.', url: 'https://alierendemir.github.io/sosyoloji/', ikon: 'https://alierendemir.github.io/sosyoloji/icons/icon-192.png' }
@@ -188,6 +238,7 @@
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     view.innerHTML = '<h1>Hakkında</h1>' +
       '<p>Bu uygulama sosyolog Ali Eren Demir’in <a href="' + SITE + '" target="_blank" rel="noopener">aedemir.wordpress.com</a> sitesindeki yazıları, şiirleri, öyküleri ve ders notlarını tek bir yerde toplar. Her gün bir yazı, bir şiir ve bir türkü önerir.</p>' +
+      '<p><button class="btn primary" id="shareApp">Uygulamayı paylaş</button></p>' +
       '<h3>Bildirimler</h3><p class="muted">Sitede yeni bir yazı yayınlandığında haber verir.</p>' +
       '<p><button class="btn primary" id="notif">' + (perm === 'granted' ? 'Bildirimler açık' : 'Bildirimleri aç') + '</button></p>' +
       '<p class="note">' + (ios ? 'iPhone’da bildirim için uygulamayı Safari’de Paylaş → Ana Ekrana Ekle ile ekleyip ana ekrandaki simgeden açın. Yeni yazı uyarısı uygulamayı açtığınızda gelir.' : 'Android’de uygulama yüklüyse yeni yazılar arka planda günde birkaç kez kontrol edilir.') + '</p>' +
@@ -195,19 +246,21 @@
       '<h3 style="margin-top:28px">Diğer uygulamalar</h3><div class="apps">' + APPS.map(function (a) {
         return '<a class="card" href="' + a.url + '" target="_blank" rel="noopener"><img alt="" src="' + a.ikon + '"><div><h2 style="font-size:18px;margin:0 0 4px">' + a.ad + '</h2><p>' + a.acik + '</p></div></a>';
       }).join('') + '</div>' +
-      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü bağlantıları YouTube aramasına gider. Sürüm 1.0</p>';
+      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü bağlantıları YouTube aramasına gider. Sürüm 1.1</p>';
     $('#notif').onclick = function () { enableNotifications(this); };
+    $('#shareApp').onclick = shareApp;
     view.querySelectorAll('[data-th]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.th); }; });
   }
 
   /* ---------- yönlendirme ---------- */
   function route() {
     var h = location.hash || '#/', m;
-    var tab = h.indexOf('#/yazilar') === 0 || h.indexOf('#/yazi/') === 0 ? 'yazilar' : h.indexOf('#/kayitli') === 0 ? 'kayitli' : h.indexOf('#/hakkinda') === 0 ? 'hakkinda' : 'bugun';
+    var tab = h.indexOf('#/yazilar') === 0 || h.indexOf('#/yazi/') === 0 ? 'yazilar' : h.indexOf('#/kayitli') === 0 ? 'kayitli' : h.indexOf('#/yayinlar') === 0 ? 'yayinlar' : h.indexOf('#/hakkinda') === 0 ? 'hakkinda' : 'bugun';
     document.querySelectorAll('.tabs a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
     if ((m = h.match(/^#\/yazi\/(\d+)/))) vYazi(m[1]);
     else if (h.indexOf('#/yazilar') === 0) vYazilar();
     else if (h.indexOf('#/kayitli') === 0) vKayitli();
+    else if (h.indexOf('#/yayinlar') === 0) vYayinlar();
     else if (h.indexOf('#/hakkinda') === 0) vHakkinda();
     else vBugun();
     if (!m) window.scrollTo(0, 0);
@@ -219,15 +272,29 @@
   setTheme(store('theme') || 'auto');
   $('#themeBtn').onclick = function () { var c = store('theme') || 'auto'; setTheme(c === 'dark' ? 'light' : 'dark'); };
   fontSize(0);
+  $('#shareBtn').onclick = shareApp;
 
   /* ---------- yükleme düğmesi ---------- */
+  // Uygulama yüklendiyse ya da ana ekrandan açıldıysa şerit bir daha gösterilmez.
   var deferred;
+  function standalone() { return (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true; }
+  function installed() { return store('installed') || standalone(); }
+  function hideInstall(forever) { $('#install').hidden = true; if (forever) store('installed', true); }
+  if (standalone()) store('installed', true);
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); deferred = e;
-    if (!store('installHidden')) $('#install').hidden = false;
+    var later = store('installLater');
+    if (!installed() && !(later && Date.now() - later < 14 * 864e5)) $('#install').hidden = false;
   });
-  $('#installBtn').onclick = function () { if (deferred) { deferred.prompt(); deferred = null; } $('#install').hidden = true; };
-  $('#installClose').onclick = function () { $('#install').hidden = true; store('installHidden', true); };
+  window.addEventListener('appinstalled', function () { deferred = null; hideInstall(true); });
+  if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (r) { if (r && r.length) hideInstall(true); }).catch(function () {});
+  $('#installBtn').onclick = function () {
+    if (!deferred) { hideInstall(false); return; }
+    deferred.prompt();
+    deferred.userChoice.then(function (c) { if (c.outcome === 'accepted') hideInstall(true); else { hideInstall(false); store('installLater', Date.now()); } });
+    deferred = null;
+  };
+  $('#installClose').onclick = function () { hideInstall(false); store('installLater', Date.now()); };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 

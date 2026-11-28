@@ -1,6 +1,6 @@
 /* Önbellek ve yeni yazı bildirimi */
-var SURUM = 'aed-v1';
-var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data/turkuler.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png'];
+var SURUM = 'aed-v2';
+var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data/turkuler.js', 'data/yayinlar.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png'];
 var API = 'https://public-api.wordpress.com/wp/v2/sites/114058534';
 
 self.addEventListener('install', function (e) {

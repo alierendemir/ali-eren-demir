@@ -7,6 +7,8 @@ Ali Eren Demir'in [aedemir.wordpress.com](https://aedemir.wordpress.com) sitesin
 - Kayıtlı yazılar, yazı boyutu, açık ve koyu görünüm
 - Çevrimdışı okuma (açılan yazılar önbellekte kalır)
 - Yeni yazı bildirimi
+- Yayınlar: kitaplar, makaleler, tezler ve akademik profiller (veriler `data/yayinlar.js` içinde)
+- Uygulamayı ve yazıları paylaşma
 
 Yazılar sitenin herkese açık WordPress API'sinden okunur. Uygulama hiçbir kişisel veri toplamaz.
 
