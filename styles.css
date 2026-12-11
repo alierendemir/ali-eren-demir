@@ -1,11 +1,11 @@
 :root{
-  --bg:#F4EFE4; --card:#FBF8F1; --ink:#1F1E1A; --muted:#6B6960; --line:#E3DCCB; --accent:#C15F3C;
+  --bg:#F4EFE4; --card:#FBF8F1; --ink:#1F1E1A; --muted:#6B6960; --line:#E3DCCB; --accent:#A94F2C; --on-accent:#fff;
   --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --fs: 18px;
 }
-:root[data-theme="dark"]{ --bg:#1B1A17; --card:#24221E; --ink:#ECE6D8; --muted:#A39E91; --line:#36332D; --accent:#E07A55; }
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#1B1A17; --card:#24221E; --ink:#ECE6D8; --muted:#A39E91; --line:#36332D; --accent:#E07A55; } }
+:root[data-theme="dark"]{ --bg:#1B1A17; --card:#24221E; --ink:#ECE6D8; --muted:#A39E91; --line:#36332D; --accent:#E07A55; --on-accent:#1B1A17; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#1B1A17; --card:#24221E; --ink:#ECE6D8; --muted:#A39E91; --line:#36332D; --accent:#E07A55; --on-accent:#1B1A17; } }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
@@ -26,7 +26,8 @@ h1{font-size:28px;margin:6px 0 14px}
 .card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:0 0 12px;background:var(--line)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px;text-decoration:none;cursor:pointer;font-family:var(--sans)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 13px;font-size:14px;cursor:pointer;color:var(--ink)}
@@ -55,7 +56,7 @@ h1{font-size:28px;margin:6px 0 14px}
 .install{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 12px;border-radius:12px;z-index:7;font-size:14px}
 .install[hidden]{display:none}
 .install span{flex:1}
-.install button{border:0;border-radius:999px;padding:7px 14px;background:var(--accent);color:#fff;font-size:14px}
+.install button{border:0;border-radius:999px;padding:7px 14px;background:var(--accent);color:var(--on-accent);font-size:14px}
 .install .icon-btn{background:none;color:var(--bg);padding:4px 6px}
 .apps .card{display:flex;gap:14px;align-items:center}
 .apps img{width:56px;height:56px;border-radius:12px;margin:0;aspect-ratio:1}

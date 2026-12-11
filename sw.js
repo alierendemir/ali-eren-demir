@@ -1,7 +1,20 @@
 /* Önbellek ve yeni yazı bildirimi */
-var SURUM = 'aed-v4';
+var SURUM = 'aed-v5';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data/turkuler.js', 'data/yayinlar.js', 'data/konular.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png'];
 var API = 'https://public-api.wordpress.com/wp/v2/sites/114058534';
+// Önbellek sınırları: telefonun depolama alanı zamanla dolmasın
+var SINIR = { 'aed-api': 300, 'aed-img': 80 };
+function sakla(ad, req, res) {
+  return caches.open(ad).then(function (c) {
+    return c.put(req, res).then(function () {
+      if (!SINIR[ad]) return;
+      return c.keys().then(function (ks) {
+        var fazla = ks.length - SINIR[ad];
+        if (fazla > 0) return Promise.all(ks.slice(0, fazla).map(function (k) { return c.delete(k); }));
+      });
+    });
+  }).catch(function () {});
+}
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(SURUM).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -19,16 +32,18 @@ self.addEventListener('fetch', function (e) {
   if (url.origin === location.origin) {
     // Uygulama dosyaları: önce ağ, olmazsa önbellek (güncellemeler hemen gelsin)
     e.respondWith(fetch(req).then(function (res) {
-      var copy = res.clone(); caches.open(SURUM).then(function (c) { c.put(req, copy); }); return res;
+      if (res.ok) { var copy = res.clone(); caches.open(SURUM).then(function (c) { c.put(req, copy); }); }
+      return res;
     }).catch(function () { return caches.match(req, { ignoreSearch: true }).then(function (r) { return r || caches.match('index.html'); }); }));
   } else if (url.hostname === 'public-api.wordpress.com') {
     // Yazılar: önce ağ, çevrimdışıyken son okunan sürüm
     e.respondWith(fetch(req).then(function (res) {
-      var copy = res.clone(); caches.open('aed-api').then(function (c) { c.put(req, copy); }); return res;
+      if (res.ok) sakla('aed-api', req, res.clone());
+      return res;
     }).catch(function () { return caches.match(req); }));
   } else if (req.destination === 'image') {
     e.respondWith(caches.match(req).then(function (r) {
-      return r || fetch(req).then(function (res) { var copy = res.clone(); caches.open('aed-img').then(function (c) { c.put(req, copy); }); return res; });
+      return r || fetch(req).then(function (res) { if (res.ok || res.type === 'opaque') sakla('aed-img', req, res.clone()); return res; });
     }));
   }
 });
