@@ -203,13 +203,18 @@
   /* ---------- görünümler ---------- */
   function cardFor(p, label, withImg) {
     return '<a class="card" href="#/yazi/' + p.id + '">' + (label ? '<p class="label">' + label + '</p>' : '') +
-      (withImg && p.img ? '<img loading="lazy" alt="" src="' + esc(p.img) + '?w=900">' : '') +
+      (withImg && p.img ? '<img loading="lazy" alt="" src="' + esc(p.img + (p.img.indexOf('?') > -1 ? '&' : '?') + 'w=900') + '">' : '') +
       '<h2>' + esc(title(p)) + '</h2><p>' + esc(p.excerpt.rendered.slice(0, 170)) + (p.excerpt.rendered.length > 170 ? '…' : '') + '</p></a>';
   }
   function skeleton() { view.innerHTML = '<div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel"></div><div class="skel" style="width:70%"></div>'; }
 
+  function loadError() {
+    view.innerHTML = '<h1>Bugün</h1><p class="empty">Yazılar şu anda yüklenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.</p><p style="text-align:center"><button class="btn primary" id="retry">Yeniden dene</button></p>';
+    $('#retry').onclick = retry;
+  }
+  function retry() { state.loaded = false; skeleton(); loadPosts().then(route); }
   function vBugun() {
-    if (!state.posts.length) { skeleton(); return; }
+    if (!state.posts.length) { if (state.loaded) loadError(); else skeleton(); return; }
     var d = new Date();
     var yazilar = state.posts.filter(function (p) { return !has(p, CAT.siir) && !has(p, CAT.ic) && !isIndex(p); });
     var siirler = state.posts.filter(function (p) { return has(p, CAT.siir); });
@@ -262,7 +267,8 @@
         if (kk && konuOf(p).indexOf(kk) < 0) return false;
         return ok && (!q || (title(p) + ' ' + p.excerpt.rendered).toLocaleLowerCase('tr').indexOf(q) > -1);
       }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
-      $('#lst').innerHTML = r.length ? r.map(listItem).join('') : '<p class="empty">' + (state.posts.length ? 'Sonuç bulunamadı.' : 'Yükleniyor…') + '</p>';
+      $('#lst').innerHTML = r.length ? r.map(listItem).join('') : '<p class="empty">' + (state.posts.length ? 'Sonuç bulunamadı.' : state.loaded ? 'Yazılar şu anda yüklenemedi. <button class="btn" id="retry">Yeniden dene</button>' : 'Yükleniyor…') + '</p>';
+      if ($('#retry')) $('#retry').onclick = retry;
     };
     $('.search').addEventListener('input', function (e) { state.q = e.target.value; draw(); });
     view.querySelectorAll('.chip[data-f]').forEach(function (b) { b.onclick = function () { state.filter = b.dataset.f; view.querySelectorAll('.chip[data-f]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); }; });
@@ -276,6 +282,7 @@
     var meta = state.posts.filter(function (p) { return p.id === id; })[0];
     fetch(API + '/posts/' + id + '?_fields=id,date,link,title,content,categories').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (p) {
       if (location.hash !== '#/yazi/' + id) return;
+      setTitle(title(p));
       var saved = favs().some(function (f) { return f.id === id; });
       view.innerHTML = '<p class="date">' + tur(p) + ' · ' + tarih(p.date) + '</p><h1>' + esc(title(p)) + '</h1>' +
         '<div class="tools"><button class="btn" id="fav">' + (saved ? '♥ Kayıtlı' : '♡ Kaydet') + '</button><button class="btn" id="shr">Paylaş</button>' +
@@ -323,6 +330,12 @@
   function clean(html) {
     var d = document.createElement('div'); d.innerHTML = html;
     d.querySelectorAll('script,style,iframe[src*="ads"],.sharedaddy,.jp-relatedposts,.wpcnt').forEach(function (n) { n.remove(); });
+    // Yazı içeriğinden gelebilecek satır içi betikleri temizle (onclick, onerror, javascript: bağlantıları)
+    d.querySelectorAll('*').forEach(function (n) {
+      Array.prototype.slice.call(n.attributes).forEach(function (at) {
+        if (/^on/i.test(at.name) || (/^(href|src|xlink:href|action|formaction)$/i.test(at.name) && /^\s*javascript:/i.test(at.value))) n.removeAttribute(at.name);
+      });
+    });
     d.querySelectorAll('img').forEach(function (i) { i.loading = 'lazy'; i.removeAttribute('srcset'); i.removeAttribute('sizes'); });
     d.querySelectorAll('a[href]').forEach(function (a) {
       var href = a.getAttribute('href');
@@ -411,7 +424,8 @@
     onScroll = null; ttsStop(); var pb = $('#progress'); if (pb) pb.style.width = '0';
     var md = $('.modal'); if (md) md.remove();
     var tab = h.indexOf('#/yazilar') === 0 || h.indexOf('#/yazi/') === 0 ? 'yazilar' : h.indexOf('#/kayitli') === 0 ? 'kayitli' : h.indexOf('#/yayinlar') === 0 ? 'yayinlar' : h.indexOf('#/hakkinda') === 0 ? 'hakkinda' : 'bugun';
-    document.querySelectorAll('.tabs a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
+    document.querySelectorAll('.tabs a').forEach(function (a) { var on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    setTitle({ yazilar: h.indexOf('#/yazi/') === 0 ? '' : 'Yazılar', kayitli: 'Kayıtlı', yayinlar: 'Yayınlar', hakkinda: 'Hakkında', bugun: '' }[tab]);
     if ((m = h.match(/^#\/yazi\/(\d+)/))) vYazi(m[1]);
     else if (h.indexOf('#/yazilar') === 0) vYazilar();
     else if (h.indexOf('#/kayitli') === 0) vKayitli();
@@ -420,10 +434,20 @@
     else vBugun();
     if (!m) window.scrollTo(0, 0);
   }
-  window.addEventListener('hashchange', route);
+  function setTitle(t) { document.title = t ? t + ' · Ali Eren Demir' : 'Ali Eren Demir'; }
+  // Sayfa değişince ekran okuyucunun yeni içeriğin başına gelmesi için odak ana bölüme taşınır
+  window.addEventListener('hashchange', function () { route(); try { view.focus({ preventScroll: true }); } catch (e) { view.focus(); } });
 
   /* ---------- tema ---------- */
-  function setTheme(t) { store('theme', t); if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); }
+  function setTheme(t) {
+    store('theme', t);
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+    // Tarayıcı çubuğunun rengi seçilen görünüme uysun
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+      if (!m.dataset.media) m.dataset.media = m.getAttribute('media') || '';
+      if (t === 'auto') m.setAttribute('media', m.dataset.media); else m.setAttribute('media', m.dataset.media.indexOf(t) > -1 ? 'all' : 'not all');
+    });
+  }
   setTheme(store('theme') || 'auto');
   $('#themeBtn').onclick = function () { var c = store('theme') || 'auto'; setTheme(c === 'dark' ? 'light' : 'dark'); };
   fontSize(0);
