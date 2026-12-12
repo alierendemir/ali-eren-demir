@@ -99,3 +99,14 @@ h1{font-size:28px;margin:6px 0 14px}
 .rel{font-size:13px;padding:0 2px 12px;display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--muted)}
 .rel a{color:var(--accent);text-decoration:none;padding:0;border:0}
 .list .rel a{display:inline;border:0;padding:0}
+/* Atıf, kavram bağlantıları */
+.stats.four{grid-template-columns:repeat(4,1fr)}
+.pub-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-top:14px}
+.pub-side .cite{margin-top:0}
+.atif{font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap}
+.more{margin:20px 0 0}
+.more summary{cursor:pointer;font-family:var(--serif);font-size:18px;font-weight:600;padding:6px 0}
+.reader a.kavram{color:inherit;text-decoration:underline dotted var(--accent);text-underline-offset:3px;text-decoration-thickness:1.5px}
+.kavramlar{margin-top:26px}
+.kavramlar .chips{flex-wrap:wrap;overflow:visible;padding-bottom:4px}
+.kavramlar .chip{text-decoration:none}
