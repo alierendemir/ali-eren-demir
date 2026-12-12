@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Haftada bir kez yayın listesi, türküler ve kavramlar yenilenir.
+  schedule:
+    - cron: '17 3 * * 1'
 permissions:
   contents: read
   pages: write
@@ -18,6 +21,24 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: alierendemir/turku
+          path: _kaynak/turku
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: alierendemir/sosyoloji
+          path: _kaynak/sosyoloji
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Bir kaynağa ulaşılamazsa depodaki eski veri dosyası kullanılır, yayın durmaz.
+      - name: Dış verileri yenile
+        run: |
+          node araclar/guncelle.mjs --turku _kaynak/turku --sosyoloji _kaynak/sosyoloji || echo "uyarı: veri yenilenemedi, depodaki dosyalar kullanılıyor"
+          rm -rf _kaynak
       - uses: actions/configure-pages@v5
         with:
           enablement: true

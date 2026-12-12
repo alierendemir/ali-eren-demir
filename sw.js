@@ -1,6 +1,6 @@
 /* Önbellek ve yeni yazı bildirimi */
-var SURUM = 'aed-v5';
-var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data/turkuler.js', 'data/yayinlar.js', 'data/konular.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png'];
+var SURUM = 'aed-v6';
+var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data/turkuler.js', 'data/yayinlar.js', 'data/konular.js', 'data/akademik.js', 'data/sozluk.js', 'akademik.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png'];
 var API = 'https://public-api.wordpress.com/wp/v2/sites/114058534';
 // Önbellek sınırları: telefonun depolama alanı zamanla dolmasın
 var SINIR = { 'aed-api': 300, 'aed-img': 80 };

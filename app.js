@@ -8,6 +8,8 @@
   var CAT = { siir: 7160, oyku: 111567, ders: 139532, ic: 793527419 };
   var FIELDS = 'id,date,link,title,excerpt,categories,jetpack_featured_media_url';
   var APP_URL = /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://alierendemir.github.io/ali-eren-demir/';
+  var TURKU_URL = 'https://alierendemir.github.io/turku/';
+  var SOSYOLOJI_URL = 'https://alierendemir.github.io/sosyoloji/';
   var view = document.getElementById('view');
   var state = { posts: [], loaded: false, filter: 'tumu', q: '', konu: '' };
 
@@ -129,6 +131,74 @@
       .then(function (p) { return { dize: pickDize(poemLines(p.content.rendered), salt), baslik: title(p), id: p.id }; });
   }
 
+  /* ---------- Sosyoloji Cebimde bağlantıları ---------- */
+  // Yazıda geçen kavram ve kuramcı adlarının ilkini Sosyoloji Cebimde'deki sayfasına bağlar.
+  // Türkçe ekler için adın ardından kesme işaretli ya da en çok dört harflik bir ek kabul edilir.
+  var HARF = /[a-zçğıöşüâîûéèëäàáíóúñ]/;
+  function kavramBagla(kok) {
+    var S = window.SOZLUK || []; if (!S.length || !kok) return [];
+    var terim = [];
+    S.forEach(function (e) { e.k.forEach(function (k) { terim.push({ k: k, e: e }); }); });
+    terim.sort(function (a, b) { return b.k.length - a.k.length; });
+    var bulunan = [], kullanildi = {}, kuyruk = [];
+    var w = document.createTreeWalker(kok, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      return n.parentNode.closest('a,h1,h2,h3,h4,h5,h6,pre,code,figcaption,.wp-block-verse,button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    } });
+    while (w.nextNode()) kuyruk.push(w.currentNode);
+    function ilkEslesme(kucuk) {
+      var en = null;
+      terim.forEach(function (t) {
+        if (kullanildi[t.e.tur + t.e.id]) return;
+        for (var at = 0, j; (j = kucuk.indexOf(t.k, at)) > -1; at = j + 1) {
+          if (j > 0 && HARF.test(kucuk.charAt(j - 1))) continue;
+          var son = j + t.k.length, ek = kucuk.slice(son).match(/^(['’][a-zçğıöşü]+|[a-zçğıöşü]{0,4})/)[0];
+          if (HARF.test(kucuk.charAt(son + ek.length))) continue;
+          if (!en || j < en.j) en = { j: j, t: t };
+          break;
+        }
+      });
+      return en;
+    }
+    while (kuyruk.length && bulunan.length < 15) {
+      var n = kuyruk.shift(), metin = n.nodeValue, kucuk = metin.toLocaleLowerCase('tr');
+      if (kucuk.length !== metin.length) continue;
+      var m = ilkEslesme(kucuk); if (!m) continue;
+      var orta = n.splitText(m.j), kalan = orta.splitText(m.t.k.length), a = document.createElement('a');
+      a.className = 'kavram'; a.target = '_blank'; a.rel = 'noopener';
+      a.href = SOSYOLOJI_URL + '#/' + m.t.e.tur + '/' + encodeURIComponent(m.t.e.id);
+      a.title = 'Sosyoloji Cebimde: ' + m.t.e.ad;
+      a.textContent = orta.nodeValue; orta.parentNode.replaceChild(a, orta);
+      kullanildi[m.t.e.tur + m.t.e.id] = 1; bulunan.push(m.t.e);
+      kuyruk.unshift(kalan);
+    }
+    return bulunan;
+  }
+
+  /* ---------- akademik yayınlar ---------- */
+  var OA_SURE = 24 * 60 * 60 * 1000;
+  function eserler() {
+    var O = window.AKADEMIK_ORTAK, A = window.AKADEMIK, Y = window.YAYINLAR || { makaleler: [] };
+    var liste = A && A.eserler ? A.eserler : Y.makaleler.map(function (m) {
+      return { doi: m.doi || '', baslik: m.ad, yil: m.yil, tur: 'makale', dergi: m.dergi, cilt: m.cilt, sayfa: m.sayfa, yazarlar: m.yazar.split(', '), atif: 0, url: m.url };
+    });
+    var canli = store('oa');
+    if (O && canli && canli.list) liste = O.birlestir(liste, canli.list);
+    // Elle girilen anahtar sözcükler blogdaki ilgili yazıları bulmak için eşleşen yayına eklenir.
+    return liste.map(function (e) {
+      var m = Y.makaleler.filter(function (x) { return (x.doi && x.doi === e.doi) || (O && O.anahtar(x.ad) === O.anahtar(e.baslik)); })[0];
+      return m && m.anahtar ? Object.assign({}, e, { anahtar: m.anahtar }) : e;
+    });
+  }
+  // Atıf sayıları ve yeni yayınlar OpenAlex'ten günde en çok bir kez alınır. İstekte kullanıcıya ait bir bilgi yoktur.
+  function openalexYenile() {
+    var O = window.AKADEMIK_ORTAK, c = store('oa');
+    if (!O || !navigator.onLine || (c && Date.now() - c.at < OA_SURE)) return;
+    fetch(O.OA_URL).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      store('oa', { at: Date.now(), list: j.results.map(O.openalexten).filter(Boolean) });
+      if (location.hash.indexOf('#/yayinlar') === 0) vYayinlar();
+    }).catch(function () {});
+  }
+
   /* ---------- veri ---------- */
   function fetchPage(n) {
     return fetch(API + '/posts?per_page=100&page=' + n + '&_fields=' + FIELDS).then(function (r) {
@@ -221,6 +291,7 @@
     var gy = pick(yazilar, 'y'), gs = pick(siirler, 's'), gt = pick(window.TURKULER || [], 't');
     var son = state.posts.slice().sort(function (a, b) { return new Date(b.date) - new Date(a.date); }).filter(function (p) { return !isIndex(p); }).slice(0, 5);
     var q = encodeURIComponent(gt ? gt.ad + ' ' + (gt.kim === 'Anonim' ? 'türkü' : gt.kim) : '');
+    var dinle = gt && gt.yt ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(gt.yt) : 'https://www.youtube.com/results?search_query=' + q;
     var pr = progs(), devam = Object.keys(pr).sort(function (a, b) { return pr[b].at - pr[a].at; })[0];
     var bt = state.posts.filter(function (p) { var x = new Date(p.date); return x.getFullYear() < d.getFullYear() && x.getMonth() === d.getMonth() && x.getDate() === d.getDate() && !isIndex(p); });
     var btLabel = 'Bu tarihte';
@@ -237,7 +308,8 @@
       (gy ? cardFor(gy, 'Günün yazısı', true) : '') +
       (devam ? '<a class="card continue" href="#/yazi/' + devam + '"><p class="label">Kaldığınız yerden devam edin</p><h2>' + esc(decode(pr[devam].t)) + '</h2><div class="bar"><i style="width:' + Math.round(pr[devam].r * 100) + '%"></i></div><p>%' + Math.round(pr[devam].r * 100) + ' okundu</p></a>' : '') +
       (gs ? cardFor(gs, 'Günün şiiri', false).replace('</a>', '</a><div class="row card-after"><button class="btn" id="dize">❝ Günün dizesi kartı</button></div>') : '') +
-      (gt ? '<div class="card"><p class="label">Günün türküsü</p><h2>' + esc(gt.ad) + '</h2><p>' + esc(gt.kim) + '</p><div class="row" style="margin-top:12px"><a class="btn primary" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + q + '">▶ Dinle</a></div></div>' : '') +
+      (gt ? '<div class="card"><p class="label">Günün türküsü</p><h2>' + esc(gt.ad) + '</h2><p>' + esc(gt.kim) + (gt.yore ? ' · ' + esc(gt.yore) : '') + '</p><div class="row" style="margin-top:12px"><a class="btn primary" target="_blank" rel="noopener" href="' + esc(dinle) + '">▶ Dinle</a>' +
+        (gt.id ? '<a class="btn" target="_blank" rel="noopener" href="' + TURKU_URL + '#/t/' + encodeURIComponent(gt.id) + '">Türkü Defteri’nde aç ↗</a>' : '') + '</div></div>' : '') +
       (bt.length ? '<h3 style="margin:26px 0 4px">' + btLabel + '</h3><div class="list">' + bt.map(function (p) { return '<a href="#/yazi/' + p.id + '"><div class="t">' + esc(title(p)) + '</div><div class="m">' + new Date(p.date).getFullYear() + ' · ' + tur(p) + '</div></a>'; }).join('') + '</div>' : '') +
       '<h3 style="margin:26px 0 4px">Son yazılar</h3><div class="list">' + son.map(listItem).join('') + '</div>' +
       '<p style="margin-top:18px"><a class="btn" href="#/yazilar">Tüm yazılar →</a></p>';
@@ -297,6 +369,16 @@
         })() +
         '<div class="card share-card"><p class="label">Uygulamayı paylaş</p><p>Bu yazıyı beğendiyseniz uygulamayı sevdiklerinize gönderebilirsiniz. Her gün yeni bir yazı, şiir ve türkü onları bekliyor olacak.</p>' +
         '<div class="row" style="margin-top:12px"><button class="btn primary" id="shrApp">Uygulamayı paylaş</button><a class="btn" target="_blank" rel="noopener" href="' + esc(p.link) + '">Sitede aç ↗</a></div></div>';
+      if (!has(p, CAT.siir)) {
+        var kv = kavramBagla($('.reader'));
+        if (kv.length) {
+          var box = document.createElement('div'); box.className = 'kavramlar';
+          box.innerHTML = '<p class="label">Bu yazıdaki kavramlar</p><div class="chips">' + kv.map(function (e) {
+            return '<a class="chip" target="_blank" rel="noopener" href="' + SOSYOLOJI_URL + '#/' + e.tur + '/' + encodeURIComponent(e.id) + '">' + esc(e.ad) + ' ↗</a>';
+          }).join('') + '</div><p class="muted" style="font-size:13px;margin:4px 0 0">Bağlantılar Sosyoloji Cebimde uygulamasında açılır.</p>';
+          $('.reader').insertAdjacentElement('afterend', box);
+        }
+      }
       $('#fav').onclick = function () {
         var f = favs(), i = f.findIndex(function (x) { return x.id === id; });
         if (i > -1) { f.splice(i, 1); this.textContent = '♡ Kaydet'; } else { f.unshift({ id: id, title: { rendered: p.title.rendered }, date: p.date, categories: p.categories }); this.textContent = '♥ Kayıtlı'; }
@@ -354,43 +436,53 @@
     view.innerHTML = '<h1>Kayıtlı</h1>' + (f.length ? '<div class="list">' + f.map(listItem).join('') + '</div>' : '<p class="empty">Okurken ♡ Kaydet’e dokunduğunuz yazılar burada durur.</p>');
   }
 
-  function apa(m) {
-    return m.yazar + ' (' + (m.yil || 't.y.') + '). ' + m.ad + '. ' + (m.dergi || m.yayinevi || m.yer || '') + (m.cilt ? ', ' + m.cilt : '') + (m.sayfa ? ', ' + m.sayfa : '') + '. ' + m.url;
+  var TURLER = { makale: 'Makaleler', inceleme: 'Kitap incelemeleri', bolum: 'Kitap bölümleri', onbaski: 'Ön baskılar (SSRN)' };
+  function apa(e) {
+    return e.yazarlar.join(', ') + ' (' + (e.yil || 't.y.') + '). ' + e.baslik + '. ' + (e.dergi || '') + (e.cilt ? ', ' + e.cilt : '') + (e.sayfa ? ', ' + e.sayfa : '') + '. ' + (e.doi ? 'https://doi.org/' + e.doi : e.url);
   }
   function vYayinlar() {
     var Y = window.YAYINLAR || { profiller: [], kitaplar: [], makaleler: [], tezler: [], diger: [] };
-    var mk = Y.makaleler.slice().sort(function (a, b) { return (b.yil || 0) - (a.yil || 0); });
-    var years = [], byYear = {};
-    mk.forEach(function (m) { if (!byYear[m.yil]) { byYear[m.yil] = []; years.push(m.yil); } byYear[m.yil].push(m); });
-    function item(m, meta, i) {
-      var rel = m.anahtar && state.posts.length ? related(m.anahtar, 3) : [];
-      return '<div class="pub-wrap"><div class="pub"><a href="' + esc(m.url) + '" target="_blank" rel="noopener"><div class="t">' + esc(m.ad) + '</div><div class="m">' + meta + '</div></a>' +
-        (i !== undefined ? '<button class="cite" data-i="' + i + '" aria-label="Kaynakçayı kopyala">Kaynakça</button>' : '') + '</div>' +
+    var E = eserler(), A = window.AKADEMIK, canli = store('oa');
+    var mk = E.filter(function (e) { return e.tur === 'makale'; }), atif = E.reduce(function (t, e) { return t + (e.atif || 0); }, 0);
+    var tarihi = canli && canli.at ? new Date(canli.at) : A && A.guncelleme ? new Date(A.guncelleme) : null;
+    function satir(e) {
+      var i = E.indexOf(e), rel = e.anahtar && state.posts.length ? related(e.anahtar, 3) : [];
+      var meta = esc(e.dergi || '') + (e.cilt ? ', ' + esc(e.cilt) : '') + (e.sayfa ? ', ss. ' + esc(e.sayfa) : '') +
+        (e.yazarlar.length > 1 ? '<br>' + esc(e.yazarlar.join(', ')) : '');
+      return '<div class="pub-wrap"><div class="pub"><a href="' + esc(e.url) + '" target="_blank" rel="noopener"><div class="t">' + esc(e.baslik) + '</div><div class="m">' + meta + '</div></a>' +
+        '<div class="pub-side">' + (e.atif ? '<span class="atif" title="Atıf sayısı">' + e.atif + ' atıf</span>' : '') + '<button class="cite" data-i="' + i + '" aria-label="Kaynakçayı kopyala">Kaynakça</button></div></div>' +
         (rel.length ? '<div class="rel"><span>Blogda ilgili yazılar:</span>' + rel.map(function (p) { return '<a href="#/yazi/' + p.id + '">' + esc(title(p)) + '</a>'; }).join('') + '</div>' : '') + '</div>';
     }
-    view.innerHTML = '<h1>Yayınlar</h1><p class="muted">Kitaplar, hakemli dergi makaleleri ve tezler. Her başlık yayının kendi sayfasına gider.</p>' +
+    function bolum(tur) {
+      var l = E.filter(function (e) { return e.tur === tur; }); if (!l.length) return '';
+      if (tur !== 'makale') return '<h3>' + TURLER[tur] + '</h3><div class="list">' + l.map(satir).join('') + '</div>';
+      var yillar = []; l.forEach(function (e) { if (yillar.indexOf(e.yil) < 0) yillar.push(e.yil); });
+      return '<h3>Makaleler</h3>' + yillar.map(function (y) { return '<p class="year">' + y + '</p><div class="list">' + l.filter(function (e) { return e.yil === y; }).map(satir).join('') + '</div>'; }).join('');
+    }
+    function basit(m, meta) { return '<div class="pub-wrap"><div class="pub"><a href="' + esc(m.url) + '" target="_blank" rel="noopener"><div class="t">' + esc(m.ad) + '</div><div class="m">' + meta + '</div></a></div></div>'; }
+    var bolumler = Y.diger.filter(function (d) { return !A || d.tur === 'Kitap bölümü'; });
+    view.innerHTML = '<h1>Yayınlar</h1><p class="muted">Kitaplar, hakemli dergi makaleleri, kitap incelemeleri ve tezler. Her başlık yayının kendi sayfasına gider.</p>' +
       '<div class="chips profiles">' + Y.profiller.map(function (p) { return '<a class="chip" target="_blank" rel="noopener" href="' + esc(p.url) + '">' + esc(p.ad) + ' ↗</a>'; }).join('') + '</div>' +
-      '<div class="stats"><div><b>' + Y.kitaplar.length + '</b><span>Kitap</span></div><div><b>' + mk.length + '</b><span>Makale</span></div><div><b>' + Y.tezler.length + '</b><span>Tez</span></div></div>' +
+      '<div class="stats four"><div><b>' + Y.kitaplar.length + '</b><span>Kitap</span></div><div><b>' + mk.length + '</b><span>Makale</span></div><div><b>' + atif + '</b><span>Atıf</span></div><div><b>' + Y.tezler.length + '</b><span>Tez</span></div></div>' +
       '<h3>Kitaplar</h3><div class="books">' + Y.kitaplar.map(function (k) {
         return '<a class="card book" target="_blank" rel="noopener" href="' + esc(k.url) + '"><div class="spine">' + esc(k.ad.charAt(0)) + '</div><div><h2>' + esc(k.ad) + '</h2><p>' + esc(k.yazar) + ' · ' + esc(k.yayinevi) + (k.yil ? ', ' + k.yil : '') + '</p>' + (k.acik ? '<p class="desc">' + esc(k.acik) + '</p>' : '') + '</div></a>';
       }).join('') + '</div>' +
-      '<h3>Makaleler</h3>' + years.map(function (y) {
-        return '<p class="year">' + y + '</p><div class="list">' + byYear[y].map(function (m) {
-          return item(m, esc(m.dergi) + (m.cilt ? ', ' + esc(m.cilt) : '') + (m.sayfa ? ', ss. ' + esc(m.sayfa) : '') + (m.yazar !== 'Ali Eren Demir' ? '<br>' + esc(m.yazar) : ''), mk.indexOf(m));
-        }).join('') + '</div>';
-      }).join('') +
-      '<h3>Tezler</h3><div class="list">' + Y.tezler.map(function (t) { return item(t, esc(t.tur) + (t.yer ? ' · ' + esc(t.yer) : '') + ' · ' + t.yil + (t.danisman ? ' · Danışman: ' + esc(t.danisman) : '')); }).join('') + '</div>' +
-      '<h3>Kitap bölümü ve incelemeler</h3><div class="list">' + Y.diger.map(function (d) { return item(d, esc(d.tur) + ' · ' + esc(d.yer) + (d.yil ? ', ' + d.yil : '')); }).join('') + '</div>' +
-      '<p class="note" style="margin-top:22px">Tam liste ve atıf sayıları için Google Akademik ve DergiPark profillerine bakabilirsiniz.</p>' +
+      bolum('makale') + bolum('inceleme') + bolum('bolum') +
+      (bolumler.length ? '<h3>' + (A ? 'Diğer kitap bölümleri' : 'Kitap bölümü ve incelemeler') + '</h3><div class="list">' + bolumler.map(function (d) { return basit(d, esc(d.tur) + ' · ' + esc(d.yer) + (d.yil ? ', ' + d.yil : '')); }).join('') + '</div>' : '') +
+      '<h3>Tezler</h3><div class="list">' + Y.tezler.map(function (t) { return basit(t, esc(t.tur) + (t.yer ? ' · ' + esc(t.yer) : '') + ' · ' + t.yil + (t.danisman ? ' · Danışman: ' + esc(t.danisman) : '')); }).join('') + '</div>' +
+      (E.some(function (e) { return e.tur === 'onbaski'; }) ? '<details class="more"><summary>' + TURLER.onbaski + '</summary>' + bolum('onbaski').replace(/^<h3>.*?<\/h3>/, '') + '</details>' : '') +
+      '<p class="note" style="margin-top:22px">Makale listesi ve atıf sayıları OpenAlex ile DergiPark’tan kendiliğinden gelir' + (tarihi ? ' (son güncelleme ' + tarihi.getDate() + ' ' + AYLAR[tarihi.getMonth()] + ' ' + tarihi.getFullYear() + ')' : '') +
+      '. Google Akademik farklı kaynakları da saydığı için orada daha yüksek sayılar görünebilir.</p>' +
       '<p><button class="btn" id="shrPub">Yayınlar sayfasını paylaş</button></p>';
     view.querySelectorAll('.cite').forEach(function (b) {
       b.onclick = function () {
-        var s = apa(mk[+b.dataset.i]);
+        var s = apa(E[+b.dataset.i]);
         if (navigator.clipboard) navigator.clipboard.writeText(s).then(function () { toast('Kaynakça kopyalandı'); }, function () { prompt('Kaynakça', s); });
         else prompt('Kaynakça', s);
       };
     });
     $('#shrPub').onclick = function () { share({ title: 'Ali Eren Demir · Yayınlar', text: 'Ali Eren Demir’in kitapları ve akademik yayınları', url: APP_URL + '#/yayinlar' }); };
+    openalexYenile();
   }
 
   var APPS = [
@@ -410,7 +502,7 @@
       '<h3 style="margin-top:28px">Diğer uygulamalar</h3><div class="apps">' + APPS.map(function (a) {
         return '<a class="card" href="' + a.url + '" target="_blank" rel="noopener"><img alt="" src="' + a.ikon + '"><div><h2 style="font-size:18px;margin:0 0 4px">' + a.ad + '</h2><p>' + a.acik + '</p></div></a>';
       }).join('') + '</div>' +
-      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü bağlantıları YouTube aramasına gider. Sürüm 1.2</p>';
+      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü Türkü Defteri’nden gelir ve dinleme bağlantıları YouTube’a gider. Yayınlar sayfası atıf sayılarını OpenAlex’ten alır, bu istekte sizinle ilgili bir bilgi gönderilmez. Sürüm 1.3</p>';
     $('#notif').onclick = function () { enableNotifications(this); };
     $('#shareApp').onclick = shareApp;
     view.querySelectorAll('[data-th]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.th); }; });
