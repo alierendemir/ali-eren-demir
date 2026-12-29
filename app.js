@@ -485,10 +485,6 @@
     openalexYenile();
   }
 
-  var APPS = [
-    { ad: 'Türkü Defteri', acik: 'Deyiş, nefes ve türkü sözleri, dinleme bağlantıları ve bağlama akort aleti.', url: 'https://alierendemir.github.io/turku/', ikon: 'https://alierendemir.github.io/turku/icons/icon-192.png' },
-    { ad: 'Sosyoloji Cebimde', acik: 'Kavramlar, kuramcılar, makale önerileri, testler ve tez yazım rehberi.', url: 'https://alierendemir.github.io/sosyoloji/', ikon: 'https://alierendemir.github.io/sosyoloji/icons/icon-192.png' }
-  ];
   function vHakkinda() {
     var perm = ('Notification' in window) ? Notification.permission : 'yok';
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -499,10 +495,8 @@
       '<p><button class="btn primary" id="notif">' + (perm === 'granted' ? 'Bildirimler açık' : 'Bildirimleri aç') + '</button></p>' +
       '<p class="note">' + (ios ? 'iPhone’da bildirim için uygulamayı Safari’de Paylaş → Ana Ekrana Ekle ile ekleyip ana ekrandaki simgeden açın. Yeni yazı uyarısı uygulamayı açtığınızda gelir.' : 'Android’de uygulama yüklüyse yeni yazılar arka planda günde birkaç kez kontrol edilir.') + '</p>' +
       '<h3>Görünüm</h3><div class="row"><button class="btn" data-th="auto">Otomatik</button><button class="btn" data-th="light">Açık</button><button class="btn" data-th="dark">Koyu</button></div>' +
-      '<h3 style="margin-top:28px">Diğer uygulamalar</h3><div class="apps">' + APPS.map(function (a) {
-        return '<a class="card" href="' + a.url + '" target="_blank" rel="noopener"><img alt="" src="' + a.ikon + '"><div><h2 style="font-size:18px;margin:0 0 4px">' + a.ad + '</h2><p>' + a.acik + '</p></div></a>';
-      }).join('') + '</div>' +
-      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü Türkü Defteri’nden gelir ve dinleme bağlantıları YouTube’a gider. Yayınlar sayfası atıf sayılarını OpenAlex’ten alır, bu istekte sizinle ilgili bir bilgi gönderilmez. Sürüm 1.3</p>';
+      '<div style="margin-top:28px" data-aed-uygulamalar="ali-eren-demir" data-hitap="siz" data-baslik="h3"></div>' +
+      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü Türkü Defteri’nden gelir ve dinleme bağlantıları YouTube’a gider. Yayınlar sayfası atıf sayılarını OpenAlex’ten alır, bu istekte sizinle ilgili bir bilgi gönderilmez. Sürüm 1.4</p>';
     $('#notif').onclick = function () { enableNotifications(this); };
     $('#shareApp').onclick = shareApp;
     view.querySelectorAll('[data-th]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.th); }; });
