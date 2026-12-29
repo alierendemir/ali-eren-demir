@@ -496,7 +496,7 @@
       '<p class="note">' + (ios ? 'iPhone’da bildirim için uygulamayı Safari’de Paylaş → Ana Ekrana Ekle ile ekleyip ana ekrandaki simgeden açın. Yeni yazı uyarısı uygulamayı açtığınızda gelir.' : 'Android’de uygulama yüklüyse yeni yazılar arka planda günde birkaç kez kontrol edilir.') + '</p>' +
       '<h3>Görünüm</h3><div class="row"><button class="btn" data-th="auto">Otomatik</button><button class="btn" data-th="light">Açık</button><button class="btn" data-th="dark">Koyu</button></div>' +
       '<div style="margin-top:28px" data-aed-uygulamalar="ali-eren-demir" data-hitap="siz" data-baslik="h3"></div>' +
-      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Günün türküsü Türkü Defteri’nden gelir ve dinleme bağlantıları YouTube’a gider. Yayınlar sayfası atıf sayılarını OpenAlex’ten alır, bu istekte sizinle ilgili bir bilgi gönderilmez. Sürüm 1.4</p>';
+      '<p class="muted" style="font-size:13px;margin-top:24px">Ücretsiz ve reklamsızdır. Hiçbir kişisel veri toplanmaz. Kayıtlı yazılar ve ayarlar yalnızca bu cihazda tutulur. Kaç kişinin kullandığını görmek için uygulama her açılışta GoatCounter’a çerez ve kimlik içermeyen anonim bir sayım gönderir, kayıtlı yazılarınız bu sayıma girmez. Günün türküsü Türkü Defteri’nden gelir ve dinleme bağlantıları YouTube’a gider. Yayınlar sayfası atıf sayılarını OpenAlex’ten alır, bu istekte sizinle ilgili bir bilgi gönderilmez. Sürüm 1.4</p>';
     $('#notif').onclick = function () { enableNotifications(this); };
     $('#shareApp').onclick = shareApp;
     view.querySelectorAll('[data-th]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.th); }; });

@@ -17,7 +17,7 @@ Ali Eren Demir'in [aedemir.wordpress.com](https://aedemir.wordpress.com) sitesin
 - Bu tarihte: geçmiş yıllarda aynı gün yayımlanan yazılar
 - Yayınlar sayfasında her makalenin altında blogdaki ilgili yazılar
 
-Yazılar sitenin herkese açık WordPress API'sinden okunur. Uygulama hiçbir kişisel veri toplamaz.
+Yazılar sitenin herkese açık WordPress API'sinden okunur. Uygulama hiçbir kişisel veri toplamaz. Kaç kişinin kullandığı GoatCounter ile çerezsiz ve anonim olarak sayılır (`aed-sayac.js`).
 
 ## Veri kaynakları
 
